@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Yana Golmi? | Professional Football Streaming</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://vjs.zencdn.net/8.10.0/video-js.css" rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+
+    <style>
+        :root { --yg-gold: #fbbf24; --bg: #000; }
+        body { background: var(--bg); color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+        .glass-card { background: rgba(255, 255, 255, 0.04); backdrop-filter: blur(25px); border: 1px solid rgba(255,255,255,0.08); border-radius: 26px; }
+        #player-wrapper { position: relative; width: 100%; background: #000; border-radius: 0 0 35px 35px; overflow: hidden; z-index: 50; min-height: 211px; }
+        #watermark-layer { position: absolute; z-index: 9999; pointer-events: none; display: none; }
+        
+        /* GATE & POSTER BLUR */
+        .gate-layer { position: absolute; inset: 0; z-index: 10000; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+        #gate-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(10px); transform: scale(1.1); transition: 0.5s; }
+        .gate-content { position: relative; z-index: 10; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 20px; }
+        
+        .play-trigger { background: var(--yg-gold); color: #000; padding: 18px 45px; border-radius: 50px; font-weight: 900; font-size: 14px; text-transform: uppercase; cursor: pointer; box-shadow: 0 10px 40px rgba(251, 191, 36, 0.4); }
+        .countdown-box { background: rgba(0,0,0,0.6); backdrop-filter: blur(10px); padding: 15px 30px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); }
+
+        #top-ad-banner { height: 110px; margin-bottom: 25px; display: none; overflow: hidden; position: relative; }
+        .live-score { font-size: 2.5rem; font-weight: 900; font-style: italic; color: var(--yg-gold); }
+        
+        /* SPA Navigation Layers */
+        .view-section { display: none; }
+        .view-section.active-view { display: block; }
+
+        .tab-bar { position: fixed; bottom: 0; width: 100%; height: 85px; background: rgba(0,0,0,0.85); backdrop-filter: blur(30px); border-top: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: space-around; padding-top: 12px; z-index: 1000; }
+        .tab-item { color: #555; display: flex; flex-direction: column; align-items: center; font-size: 10px; font-weight: 700; cursor: pointer; transition: 0.3s; }
+        .tab-item.active { color: var(--yg-gold); }
+
+        .input-field { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 14px; border-radius: 16px; color: #fff; width: 100%; outline: none; }
+        .input-field:focus { border-color: var(--yg-gold); }
+    </style>
+</head>
+<body>
+
+<div class="app-shell pb-32" style="background: radial-gradient(circle at 50% -10%, #451a03 0%, #000 80%); min-height: 100vh;">
+    
+    <header class="p-6 flex justify-between items-center">
+        <div>
+            <h1 class="text-3xl font-black italic tracking-tighter">YANA<span class="text-amber-500">GOLMI?</span></h1>
+            <p class="text-[9px] font-bold text-amber-500/60 uppercase tracking-[0.3em]">Premium Football Platform</p>
+        </div>
+        <div class="glass-card px-4 py-1.5 flex items-center gap-2 border-none bg-amber-500/10">
+            <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+            <span id="user-count" class="text-[10px] font-black text-amber-500 italic">0</span>
+        </div>
+    </header>
+
+    <div id="view-home" class="view-section active-view px-5">
+        <div id="top-ad-banner" class="glass-card">
+            <a id="ad-anchor" href="#" target="_blank">
+                <img id="ad-image" src="" class="w-full h-full object-cover opacity-70">
+                <div class="absolute bottom-2 left-2 bg-amber-500 text-black text-[7px] font-black px-1.5 py-0.5 rounded">AD</div>
+            </a>
+        </div>
+
+        <section class="mb-10">
+            <h2 class="text-[11px] font-black text-gray-500 uppercase tracking-widest mb-4 flex items-center gap-2">
+                <i class="fa-solid fa-bolt-lightning text-amber-500"></i> Jonli Translyatsiyalar
+            </h2>
+            <div id="live-grid" class="grid grid-cols-1 gap-4"></div>
+        </section>
+
+        <section>
+            <h2 class="text-[11px] font-black text-gray-500 uppercase tracking-widest mb-4 flex items-center gap-2">
+                <i class="fa-solid fa-calendar-days"></i> Kelgusi O'yinlar (Taqvim)
+            </h2>
+            <div id="upcoming-grid" class="grid grid-cols-1 gap-4 opacity-50"></div>
+        </section>
+    </div>
+
+    <div id="view-profile" class="view-section px-5 animate__animated animate__fadeIn">
+        <div id="auth-box" class="glass-card p-6 max-w-md mx-auto mt-6 hidden">
+            <h3 id="auth-title" class="text-xl font-black italic uppercase mb-6 text-amber-500">Tizimga Kirish</h3>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="text-[10px] uppercase font-bold opacity-40 block mb-2">Email Manzil</label>
+                    <input type="email" id="auth-email" class="input-field" placeholder="example@mail.com">
+                </div>
+                <div>
+                    <label class="text-[10px] uppercase font-bold opacity-40 block mb-2">Parol</label>
+                    <input type="password" id="auth-password" class="input-field" placeholder="••••••••">
+                </div>
+                
+                <button onclick="handleAuthAction()" id="auth-btn" class="w-full py-4 bg-amber-500 text-black font-black text-xs uppercase rounded-xl tracking-widest mt-2">KIRISH</button>
+                
+                <p class="text-center text-xs opacity-50 mt-4">
+                    <span id="auth-toggle-msg">Profilingiz yo'qmi?</span> 
+                    <button onclick="toggleAuthMode()" id="auth-toggle-btn" class="text-amber-500 font-bold underline ml-1">Ro'yxatdan o'tish</button>
+                </p>
+            </div>
+        </div>
+
+        <div id="profile-box" class="glass-card p-6 max-w-md mx-auto mt-6 hidden">
+            <div class="flex items-center gap-4 border-b border-white/5 pb-6 mb-6">
+                <div class="w-14 h-14 bg-amber-500/10 rounded-2xl flex items-center justify-center text-amber-500 text-2xl">
+                    <i class="fa-solid fa-user-gear"></i>
+                </div>
+                <div>
+                    <h3 id="u-email" class="font-black text-md truncate max-w-[220px]">---@---.com</h3>
+                    <p class="text-[10px] font-mono opacity-40 mt-1">ID: <span id="u-id" class="font-bold text-white">------</span></p>
+                </div>
+            </div>
+
+            <div id="sub-status-box" class="p-5 rounded-2xl mb-6">
+                </div>
+
+            <button onclick="handleLogout()" class="w-full py-3 bg-red-500/10 border border-red-500/20 text-red-500 font-bold text-xs uppercase rounded-xl">Tizimdan Chiqish</button>
+        </div>
+    </div>
+</div>
+
+<div id="player-portal" class="fixed inset-0 bg-black z-[9999] hidden flex flex-col">
+    <div class="p-4 flex justify-between items-center bg-black/80 backdrop-blur-3xl border-b border-white/5">
+        <button onclick="closeStream()" class="text-amber-500 font-bold text-sm flex items-center gap-2">
+            <i class="fa-solid fa-chevron-left"></i> CHIQISH
+        </button>
+        <span id="stream-league" class="text-[9px] font-black text-gray-500 uppercase tracking-[0.2em]">EFIR</span>
+        <div class="w-10"></div>
+    </div>
+
+    <div id="player-wrapper">
+        <img id="watermark-layer" src="" alt="logo">
+        <div id="gate" class="gate-layer">
+            <img id="gate-poster" src="" alt="poster">
+            <div class="gate-content" id="gate-dynamic-content"></div>
+        </div>
+        <div id="video-injection"></div>
+    </div>
+
+    <div class="flex-1 bg-gradient-to-b from-zinc-950 to-black p-8 overflow-y-auto">
+        <div class="flex justify-between items-start mb-8">
+            <div class="flex-1">
+                <h3 id="m-names" class="text-2xl font-black text-white italic leading-tight"></h3>
+                <div class="flex items-center gap-3 mt-2">
+                    <div class="flex items-center bg-amber-500/10 px-3 py-1 rounded-lg">
+                        <span id="m-clock" class="text-amber-500 font-black text-sm italic">0'</span>
+                        <span id="extra-time" class="text-amber-400 font-bold text-[10px] ml-1"></span>
+                    </div>
+                    <span class="w-1 h-1 bg-zinc-800 rounded-full"></span>
+                    <span id="m-stadium" class="text-gray-500 text-[10px] font-bold uppercase tracking-wider"></span>
+                </div>
+            </div>
+            <div id="m-live-score" class="live-score">0 : 0</div>
+        </div>
+        <div class="grid grid-cols-1 gap-3 mb-8">
+            <div class="glass-card p-5 flex justify-between items-center border-none bg-white/5">
+                <span class="text-[10px] text-gray-500 font-bold uppercase">Hakam</span>
+                <span id="m-referee" class="text-xs font-black italic text-white">---</span>
+            </div>
+            <div class="glass-card p-5 flex justify-between items-center border-none bg-white/5">
+                <span class="text-[10px] text-gray-500 font-bold uppercase">Kanal</span>
+                <span class="text-xs font-black italic text-amber-500">Yana Golmi? Premium</span>
+            </div>
+        </div>
+        <button onclick="window.open('https://t.me/uzball_admin')" class="w-full py-5 glass-card border-amber-500/20 text-amber-500 font-black text-xs uppercase tracking-[0.2em] mb-4">
+            <i class="fa-brands fa-telegram mr-2"></i> Telegram Kanalimizga Qo'shiling
+        </button>
+    </div>
+</div>
+
+<nav class="tab-bar">
+    <div id="tab-home" class="tab-item active" onclick="switchTab('home')">
+        <i class="fa-solid fa-house-chimney text-xl mb-1"></i>
+        <span>Asosiy</span>
+    </div>
+    <div id="tab-profile" class="tab-item" onclick="switchTab('profile')">
+        <i class="fa-solid fa-circle-user text-xl mb-1"></i>
+        <span>Profil</span>
+    </div>
+</nav>
+
+<script src="https://vjs.zencdn.net/8.10.0/video.min.js"></script>
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getFirestore, collection, onSnapshot, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+    import { getDatabase, ref, onValue, set, onDisconnect, push } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyBGRd0bh5QGAa5Nezw1DAngrKKRlsyyKoc",
+        authDomain: "uzbekball.firebaseapp.com",
+        projectId: "uzbekball",
+        databaseURL: "https://uzbekball-default-rtdb.firebaseio.com",
+        storageBucket: "uzbekball.firebasestorage.app",
+        messagingSenderId: "1039692144694",
+        appId: "1:1039692144694:web:e957b4d8e9f0a52d0af897"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const rtdb = getDatabase(app);
+    const auth = getAuth(app);
+
+    let allMatches = [];
+    let playerInst = null;
+    let clockInterval = null;
+    let gateInterval = null;
+    let globalSettings = {};
+    
+    let currentUserData = null;
+    let authMode = "login"; // login yoki register
+
+    // --- REALTIME PRESENCE ENGINE ---
+    const userPresenceRef = push(ref(rtdb, 'online_users'));
+    onValue(ref(rtdb, '.info/connected'), (snap) => {
+        if (snap.val() === true) {
+            set(userPresenceRef, true);
+            onDisconnect(userPresenceRef).remove();
+        }
+    });
+    onValue(ref(rtdb, 'online_users'), (snapshot) => {
+        document.getElementById('user-count').innerText = snapshot.exists() ? Object.keys(snapshot.val()).length : 1;
+    });
+
+    // --- GLOBAL ADS & WATERMARKS SYSTEM ---
+    onSnapshot(doc(db, "settings", "global"), (snap) => {
+        if(snap.exists()) {
+            globalSettings = snap.data();
+            if(globalSettings.h_ad_img) {
+                document.getElementById('top-ad-banner').style.display = 'block';
+                document.getElementById('ad-image').src = globalSettings.h_ad_img;
+                document.getElementById('ad-anchor').href = globalSettings.h_ad_link;
+            }
+            if(globalSettings.wm_img) {
+                const wm = document.getElementById('watermark-layer');
+                wm.src = globalSettings.wm_img;
+                wm.style.width = (globalSettings.wm_size || 60) + "px";
+                wm.style.display = 'block';
+                const isMobile = window.innerWidth < 768;
+                wm.style.top = (isMobile ? globalSettings.wm_y_mob : globalSettings.wm_y_pc || 20) + "px";
+                wm.style.left = (isMobile ? globalSettings.wm_x_mob : globalSettings.wm_x_pc || 20) + "px";
+            }
+        }
+    });
+
+    // --- AUTHENTICATION MANAGEMENT ---
+    onAuthStateChanged(auth, async (user) => {
+        if (user) {
+            const uDoc = await getDoc(doc(db, "users", user.uid));
+            if(uDoc.exists()) {
+                currentUserData = uDoc.data();
+            } else {
+                // Yangi foydalanuvchi ma'lumotlar bazasini yaratish
+                const customId = Math.floor(100000 + Math.random() * 900000); // 6 xonali unikal ID
+                currentUserData = {
+                    uid: user.uid,
+                    email: user.email,
+                    customId: customId,
+                    premiumUntil: 0 // Hali obunasi yo'q
+                };
+                await setDoc(doc(db, "users", user.uid), currentUserData);
+            }
+            // Realtime monitoring for updates (Admin panel obunani yoqsa darhol ko'rinishi uchun)
+            onSnapshot(doc(db, "users", user.uid), (freshSnap) => {
+                if(freshSnap.exists()) {
+                    currentUserData = freshSnap.data();
+                    renderProfileUI();
+                }
+            });
+            renderProfileUI();
+        } else {
+            currentUserData = null;
+            renderAuthUI();
+        }
+    });
+
+    window.toggleAuthMode = () => {
+        authMode = (authMode === "login") ? "register" : "login";
+        document.getElementById('auth-title').innerText = authMode === "login" ? "Tizimga Kirish" : "Ro'yxatdan O'tish";
+        document.getElementById('auth-btn').innerText = authMode === "login" ? "KIRISH" : "RO'YXATDAN O'TISH";
+        document.getElementById('auth-toggle-msg').innerText = authMode === "login" ? "Profilingiz yo'qmi?" : "Profilingiz bormi?";
+        document.getElementById('auth-toggle-btn').innerText = authMode === "login" ? "Ro'yxatdan o'tish" : "Kirish";
+    };
+
+    window.handleAuthAction = async () => {
+        const email = document.getElementById('auth-email').value.trim();
+        const password = document.getElementById('auth-password').value;
+        if(!email || !password) return alert("Hamma maydonlarni to'ldiring!");
+
+        try {
+            if(authMode === "login") {
+                await signInWithEmailAndPassword(auth, email, password);
+            } else {
+                await createUserWithEmailAndPassword(auth, email, password);
+            }
+            switchTab('home');
+        } catch(err) {
+            alert("Xatolik: " + err.message);
+        }
+    };
+
+    window.handleLogout = () => {
+        signOut(auth).then(() => switchTab('home'));
+    };
+
+    function renderAuthUI() {
+        document.getElementById('auth-box').classList.remove('hidden');
+        document.getElementById('profile-box').classList.add('hidden');
+    }
+
+    function renderProfileUI() {
+        document.getElementById('auth-box').classList.add('hidden');
+        document.getElementById('profile-box').classList.remove('hidden');
+        
+        document.getElementById('u-email').innerText = currentUserData.email;
+        document.getElementById('u-id').innerText = currentUserData.customId;
+
+        const subBox = document.getElementById('sub-status-box');
+        const now = Date.now();
+        const hasPremium = currentUserData.premiumUntil && currentUserData.premiumUntil > now;
+
+        if(hasPremium) {
+            const expDate = new Date(currentUserData.premiumUntil).toLocaleDateString();
+            subBox.className = "p-5 rounded-2xl mb-6 bg-amber-500/10 border border-amber-500/20 text-center";
+            subBox.innerHTML = `
+                <p class="text-amber-500 font-black text-sm uppercase tracking-wider"><i class="fa-solid fa-crown mr-2"></i> PREMIUM FAOL</p>
+                <p class="text-[11px] opacity-60 mt-1">Sizning obunangiz ${expDate} gacha amal qiladi.</p>
+            `;
+        } else {
+            subBox.className = "p-5 rounded-2xl mb-6 bg-zinc-900 border border-white/5 text-center";
+            subBox.innerHTML = `
+                <p class="text-white font-black text-sm uppercase tracking-wider">OBUNA MAVJUD EMAS</p>
+                <p class="text-[11px] opacity-40 mt-1 mb-4">Jonli translyatsiyalarni ko'rish uchun obuna bo'lishingiz lozim.</p>
+                <div class="bg-amber-500 text-black font-black text-xs py-3 px-6 rounded-xl inline-block">9,990 SO'M / OYIGA</div>
+                <p class="text-[9px] opacity-40 mt-3">Sotib olish va faollashtirish uchun profilingizdagi ID raqamingizni Telegram orqali adminga yuboring.</p>
+            `;
+        }
+    }
+
+    // --- SPA ROUTING TAB BAR CONTROLLER ---
+    window.switchTab = (tab) => {
+        document.querySelectorAll('.tab-item').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active-view'));
+
+        if(tab === 'home') {
+            document.getElementById('tab-home').classList.add('active');
+            document.getElementById('view-home').classList.add('active-view');
+        } else if(tab === 'profile') {
+            document.getElementById('tab-profile').classList.add('active');
+            document.getElementById('view-profile').classList.add('active-view');
+        }
+    };
+
+    // --- MATCH DATA SYNC & DISPLAY ENGINE ---
+    onSnapshot(collection(db, "matches"), (snap) => {
+        allMatches = snap.docs.map(d => ({id: d.id, ...d.data()}));
+        renderMatches();
+    });
+
+    function renderMatches() {
+        const liveContainer = document.getElementById('live-grid');
+        const upcomingContainer = document.getElementById('upcoming-grid');
+        liveContainer.innerHTML = ''; upcomingContainer.innerHTML = '';
+        const NOW = Date.now();
+
+        allMatches.forEach(m => {
+            const startTimestamp = new Date(m.startTime).getTime();
+            const diffInMinutes = (NOW - startTimestamp) / 60000;
+            
+            let limit = 105; 
+            if (m.isExtraTime) limit += 35;
+            if (m.isPenalty) limit += 35;
+            if (diffInMinutes > limit) return; 
+
+            const isLive = diffInMinutes >= -15;
+            let countdownHtml = '';
+            if(!isLive) {
+                const hours = Math.floor((startTimestamp - NOW) / 3600000);
+                const minutes = Math.floor(((startTimestamp - NOW) % 3600000) / 60000);
+                countdownHtml = `<p class="text-[9px] text-amber-500 font-black uppercase mt-2 italic tracking-widest">Boshlanadi: ${hours}S ${minutes}M</p>`;
+            }
+
+            const cardHtml = `
+                <div class="glass-card p-6" onclick="openBroadcasting('${m.id}')">
+                    ${m.poster ? `<img src="${m.poster}" class="w-full h-44 object-cover rounded-2xl mb-4 border border-white/5">` : ''}
+                    <div class="flex justify-between items-center">
+                        <div class="flex items-center gap-4">
+                            <div class="flex -space-x-3">
+                                <img src="${m.homeLogo}" class="w-11 h-11 rounded-full border-2 border-black bg-white p-1">
+                                <img src="${m.awayLogo}" class="w-11 h-11 rounded-full border-2 border-black bg-white p-1">
+                            </div>
+                            <div>
+                                <h4 class="font-black text-sm uppercase italic">${m.homeName} vs ${m.awayName}</h4>
+                                <p class="text-[9px] text-gray-500 font-bold uppercase tracking-widest">${m.league}</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-2xl font-black italic tabular-nums">${m.homeScore}:${m.awayScore}</div>
+                            ${isLive ? '<span class="text-[8px] bg-red-600 px-2 py-0.5 rounded font-black animate-pulse">LIVE</span>' : countdownHtml}
+                        </div>
+                    </div>
+                </div>`;
+            if(isLive) liveContainer.innerHTML += cardHtml; else upcomingContainer.innerHTML += cardHtml;
+        });
+    }
+
+    function startMatchClock(startTime, isExtra, isPen) {
+        clearInterval(clockInterval);
+        const clockEl = document.getElementById('m-clock');
+        const extraEl = document.getElementById('extra-time');
+        const updateClock = () => {
+            const start = new Date(startTime).getTime();
+            const diff = Math.floor((Date.now() - start) / 60000);
+            if (diff < 0) { clockEl.innerText = "0'"; extraEl.innerText = ""; }
+            else if (diff <= 45) { clockEl.innerText = diff + "'"; extraEl.innerText = ""; }
+            else if (diff > 45 && diff <= 60) { clockEl.innerText = "HT"; extraEl.innerText = ""; }
+            else if (diff > 60) {
+                const secondHalf = diff - 15;
+                let limit = 90;
+                if(isExtra) limit = 120;
+                if(secondHalf > limit) {
+                    clockEl.innerText = limit + "'";
+                    extraEl.innerText = "+" + (secondHalf - limit) + "'";
+                } else {
+                    clockEl.innerText = secondHalf + "'";
+                    extraEl.innerText = "";
+                }
+                if(diff > (105 + (isExtra?35:0) + (isPen?35:0))) clockEl.innerText = "FT";
+            }
+        };
+        updateClock();
+        clockInterval = setInterval(updateClock, 10000);
+    }
+
+    // --- GATE ACCESS WITH PREMIUM GATEKEEPER ---
+    window.openBroadcasting = (id) => {
+        // Obuna Tekshiruvi 
+        if(!currentUserData) {
+            alert("Jonli efirlarni tomosha qilish uchun tizimga kiring!");
+            switchTab('profile');
+            return;
+        }
+
+        const now = Date.now();
+        const hasPremium = currentUserData.premiumUntil && currentUserData.premiumUntil > now;
+        if(!hasPremium) {
+            alert("Ushbu efirni ko'rish uchun profilingizda premium obuna faol bo'lishi lozim (9,990 so'm).");
+            switchTab('profile');
+            return;
+        }
+
+        let currentMatch = allMatches.find(x => x.id === id);
+        const portal = document.getElementById('player-portal');
+        
+        // Populate UI
+        document.getElementById('m-names').innerText = `${currentMatch.homeName} - ${currentMatch.awayName}`;
+        document.getElementById('m-live-score').innerText = `${currentMatch.homeScore} : ${currentMatch.awayScore}`;
+        document.getElementById('stream-league').innerText = currentMatch.league;
+        document.getElementById('m-stadium').innerText = currentMatch.stadium;
+        document.getElementById('m-referee').innerText = currentMatch.referee;
+
+        // Poster & Gate Logic
+        const gatePoster = document.getElementById('gate-poster');
+        gatePoster.src = currentMatch.poster || '';
+        
+        updateGateContent(currentMatch);
+        clearInterval(gateInterval);
+        gateInterval = setInterval(() => updateGateContent(currentMatch), 1000);
+
+        document.getElementById('video-injection').innerHTML = `<video id="main-vjs" class="video-js vjs-16-9 w-full h-full" playsinline muted></video>`;
+        portal.classList.remove('hidden');
+        gsap.from(portal, { y: '100%', duration: 0.6, ease: "power4.out" });
+
+        playerInst = videojs('main-vjs', { autoplay: 'muted', controls: true, responsive: true, fluid: true });
+        playerInst.src({ src: currentMatch.streamUrl, type: 'application/x-mpegURL' });
+        startMatchClock(currentMatch.startTime, currentMatch.isExtraTime, currentMatch.isPenalty);
+    };
+
+    function updateGateContent(m) {
+        const content = document.getElementById('gate-dynamic-content');
+        const start = new Date(m.startTime).getTime();
+        const now = Date.now();
+        const diffMs = start - now;
+        const diffMin = diffMs / 60000;
+
+        if (diffMin <= 10) {
+            content.innerHTML = `
+                <div class="play-trigger" onclick="handleStart()">
+                    <i class="fa-solid fa-play mr-3"></i> Translyatsiyani Boshlash
+                </div>
+                <p class="text-[10px] text-white mt-5 font-bold uppercase tracking-widest shadow-lg">Ovozni yoqish va reklama uchun bosing</p>
+            `;
+            document.getElementById('gate-poster').style.filter = "blur(15px) brightness(0.5)";
+        } else {
+            const h = Math.floor(diffMs / 3600000);
+            const m_rem = Math.floor((diffMs % 3600000) / 60000);
+            const s = Math.floor((diffMs % 60000) / 1000);
+            
+            content.innerHTML = `
+                <div class="countdown-box text-white">
+                    <p class="text-[10px] text-amber-500 font-black uppercase mb-3 tracking-widest">Translyatsiyagacha qoldi:</p>
+                    <div class="flex gap-4 text-3xl font-black italic">
+                        <div>${String(h).padStart(2,'0')}<span class="text-[10px] ml-1 opacity-50">S</span></div>
+                        <div>${String(m_rem).padStart(2,'0')}<span class="text-[10px] ml-1 opacity-50">M</span></div>
+                        <div class="text-amber-500">${String(s).padStart(2,'0')}<span class="text-[10px] ml-1 opacity-50">S</span></div>
+                    </div>
+                </div>
+                <p class="text-[9px] text-gray-400 mt-6 font-bold uppercase tracking-[0.2em]">Efir boshlanishiga 10 daqiqa qolganda ochiladi</p>
+            `;
+            document.getElementById('gate-poster').style.filter = "blur(5px) brightness(0.7)";
+        }
+    }
+
+    window.handleStart = () => {
+        const currentMatch = allMatches.find(m => m.homeName + " - " + m.awayName === document.getElementById('m-names').innerText.replace(' : ', ' - '));
+        window.open(currentMatch?.adLink || 'https://t.me/uzball_admin', '_blank');
+        if(playerInst) { playerInst.muted(false); playerInst.play(); }
+        document.getElementById('gate').style.display = 'none';
+    };
+
+    window.closeStream = () => { 
+        clearInterval(gateInterval);
+        gsap.to('#player-portal', { y: '100%', duration: 0.4, onComplete: () => { window.location.reload(); }}); 
+    };
+</script>
+</body>
+</html>
